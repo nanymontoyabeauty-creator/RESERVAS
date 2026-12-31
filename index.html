@@ -445,6 +445,10 @@ const hh=m=>`${(Math.floor(m/60)+11)%12+1}:${String(m%60).padStart(2,'0')} ${m<7
 const fmt=(f,o)=>new Date(f+'T12:00').toLocaleDateString('es-CO',o),largo=f=>fmt(f,{weekday:'long',day:'numeric',month:'long'});
 const esc=s=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 /* disponibilidad */
+// Madrugada (3 a 7 a. m.): solo novias y peinados de grado
+const TEMPRANAS=[180,240,300,360,420],RECARGO=h=>h===null||h>=480?0:h>=360?15000:50000;
+const temprano=()=>hay('novia')||(!!S.grado&&hay('peinado'));
+const lista=pr=>!pr&&temprano()?[...TEMPRANAS,...CFG.horas]:CFG.horas,recargo=()=>temprano()?RECARGO(S.h):0;
 const viaje=()=>CFG.viaje[lugar()]||0,conPrueba=()=>sv().find(x=>x.prueba),enPrueba=()=>S.tab==='prueba';
 const dur=(pr=enPrueba())=>pr?conPrueba().prueba:sv().reduce((a,x)=>a+x.m,0)+S.ac*CFG.acomp.m,bloque=(h,pr)=>({h:h-viaje(),m:dur(pr)+2*viaje()});
 const equipo=()=>sv().some(x=>x.solo)?EQUIPO.slice(0,1):EQUIPO;
@@ -456,7 +460,7 @@ if(p.ocupada.some(o=>{const[d,r]=o.split(' ');if(d!==f)return false;if(!r)return
 return!R.some(r=>(!r.q||r.q===p.id)&&r.f===f&&n.h<r.h+r.m+CFG.preparacion&&r.h<n.h+n.m+CFG.preparacion)}
 /* precios */
 function cuenta(){const l=lugar(),d=l&&l!=='casa',soc=sv().some(x=>x.social),nov=hay('novia');let v=sv().reduce((a,x)=>a+(d&&x.dom||x.p),0)+S.ac*CFG.acomp.p;
-if(l==='cart'&&nov)v+=CFG.domNovia;return{v,desde:l==='fuera',pend:(l==='cart'&&!soc&&!nov)||(l==='fuera'&&!soc)}}
+if(l==='cart'&&nov)v+=CFG.domNovia;v+=recargo();return{v,desde:l==='fuera',pend:(l==='cart'&&!soc&&!nov)||(l==='fuera'&&!soc)}}
 const total=()=>{const c=cuenta();return(c.desde?'Desde ':'')+money(c.v)+(c.pend?' + domicilio':'')};
 function nota(){const l=lugar();if(!l||l==='casa')return'';const soc=sv().find(x=>x.social),li=[];
 if(soc)li.push(['Maquillaje social a domicilio',(l==='fuera'?'desde ':'')+money(soc.dom)]);
@@ -484,14 +488,14 @@ function fechas(i){const t=hoy(),m=mesDe(i),out=[];for(const d=new Date(m);d.get
 const indice=f=>{const t=hoy();return(+f.slice(0,4)-t.getFullYear())*12+ +f.slice(5,7)-1-t.getMonth()};
 const nMeses=()=>enPrueba()?indice(S.f)+1:hay('novia')?12:6;
 const meses=()=>[...Array(nMeses()).keys()].map(i=>`<button data-m="${i}" aria-pressed="${i===S.mes}">${mesDe(i).toLocaleDateString('es-CO',{month:'long'})}<small>${mesDe(i).getFullYear()}</small></button>`).join('');
-const abierto=(f,pr=enPrueba())=>CFG.horas.some(h=>libre(f,h,pr));
+const abierto=(f,pr=enPrueba())=>lista(pr).some(h=>libre(f,h,pr));
 /* primer día en que se puede hacer la prueba: la boda debe ser después */
 function primeraPrueba(){const d=hoy();for(let i=0;i<90;i++){d.setDate(d.getDate()+1);const f=d.toLocaleDateString('en-CA');if(abierto(f,true))return f}return'9999'}
 function mesInicial(){const sel=enPrueba()?S.pf:S.f;if(sel)return indice(sel);
 if(enPrueba()){const d=new Date(S.f+'T12:00');d.setDate(d.getDate()-7);const i=Math.max(0,indice(d.toLocaleDateString('en-CA')));return fechas(i).some(f=>abierto(f))?i:indice(S.f)}
 const pp=conPrueba()?primeraPrueba():'';return fechas(0).some(f=>f>pp&&abierto(f))?0:1}
 const dias=()=>{const pp=!enPrueba()&&conPrueba()&&cargado?primeraPrueba():'';return fechas(S.mes).map(f=>{const pronto=pp&&f<=pp,ok=!cargado||!pronto&&abierto(f),sel=f===(enPrueba()?S.pf:S.f);return`<button data-f="${f}" ${cargado&&ok?'':'disabled'} aria-pressed="${sel}" aria-label="${largo(f)}"><small>${fmt(f,{weekday:'short'})}</small><b>${+f.slice(8)}</b><small>${ok?fmt(f,{month:'short'}):pronto?'Pronto':'Ocupado'}</small></button>`}).join('')||'<p>No quedan fechas este mes.</p>'};
-function horas(){if(!cargado)return'<p>Cargando agenda…</p>';const f=enPrueba()?S.pf:S.f,sel=enPrueba()?S.ph:S.h;if(!f)return'<p>Toca un día para ver las horas.</p>';return CFG.horas.map(h=>{const ok=libre(f,h);return`<button data-h="${h}" aria-pressed="${h===sel}" ${ok?'':'disabled'}>${hh(h)}${ok?'':'<small>No disponible</small>'}</button>`}).join('')}
+function horas(){if(!cargado)return'<p>Cargando agenda…</p>';const f=enPrueba()?S.pf:S.f,sel=enPrueba()?S.ph:S.h;if(!f)return'<p>Toca un día para ver las horas.</p>';return lista(enPrueba()).map(h=>{const ok=libre(f,h),r=enPrueba()?0:RECARGO(h);return`<button data-h="${h}" aria-pressed="${h===sel}" ${ok?'':'disabled'}>${hh(h)}${ok?(r?`<small>+ ${money(r)}</small>`:''):'<small>No disponible</small>'}</button>`}).join('')}
 /* muestra cada bloque de la agenda solo cuando toca */
 function ruta(){if(!conPrueba())return'';const paso=(id,n,t,f,h,off)=>`<button data-tab="${id}" aria-pressed="${S.tab===id}" ${off?'disabled':''} class="${h!==null?'hecho':''}"><i>${h!==null?'✓':n}</i><span><b>${t}</b><small>${h!==null?fmt(f,{weekday:'short',day:'numeric',month:'short'})+' · '+hh(h):off?'Primero elige la boda':'Elige día y hora'}</small></span></button>`;
 return paso('boda',1,'El día de tu boda',S.f,S.h,false)+paso('prueba',2,'Tu prueba',S.pf,S.ph,S.h===null)}
@@ -505,7 +509,8 @@ if(enPrueba()&&S.pf&&S.ph!==null&&!libre(S.pf,S.ph))S.ph=null;
 if(S.mes===null||S.mes>=nMeses())S.mes=mesInicial();
 pinta_agenda()}
 boton();return ver&&!$('.cuando').hidden}
-function pinta_agenda(){$('.ruta').innerHTML=ruta();$('.ruta').hidden=!conPrueba();$('.guia').innerHTML=guia();$('.guia').hidden=!conPrueba();
+function pinta_agenda(){$('.grado').hidden=!hay('peinado')||hay('novia');$('[data-grado]').checked=!!S.grado;
+$('.ruta').innerHTML=ruta();$('.ruta').hidden=!conPrueba();$('.guia').innerHTML=guia();$('.guia').hidden=!conPrueba();
 $('.meses').innerHTML=meses();const x=$('.dias').scrollLeft;$('.dias').innerHTML=dias();$('.dias').scrollLeft=x;$('.horas').innerHTML=horas();
 $('.ag').textContent=conPrueba()?(enPrueba()?'Fecha de tu prueba':'Fecha de tu boda'):'Agenda disponible'}
 function pestana(t){S.tab=t;S.mes=null;S.mes=mesInicial();pinta_agenda();$('.dias').scrollLeft=0;const e=$('.dias [aria-pressed=true]');if(e)$('.dias').scrollLeft=e.offsetLeft-20;boton()}
@@ -516,7 +521,7 @@ const faltan=f=>Math.round((new Date(f+'T12:00')-hoy())/864e5);
 function limite(){const n=faltan(S.f),a=n<=1?0:n===2?1:n<7?2:3;if(!a)return'';const d=new Date(S.f+'T12:00');d.setDate(d.getDate()-a);return largo(d.toLocaleDateString('en-CA'))}
 function regla(){if(anticipo())return`Para enviarte la confirmación de tu cita debes consignar el 20% (${money(Math.round(cuenta().v*.2))}). Te enviaremos el número de cuenta por WhatsApp. Cancela mínimo 8 días antes; si no avisas a tiempo o no asistes, no se devuelve el abono.`;
 const l=limite();return l?`Te enviaremos un recordatorio. Confirma tu asistencia a más tardar el ${l}; si no confirmas, el espacio se asigna a otra persona.${faltan(S.f)>2?' Si no puedes ir, cancela mínimo 2 días antes.':''}`:'Tu cita queda confirmada de una vez.'}
-function resumen(){return`<div class="pol">${orden().map(c=>`<p><span>${c.t}</span><b>${largo(c.f)}, ${hh(c.h)}</b></p>`).join('')}<p><span>Servicio</span><b>${sv().map(x=>x.n).join(' + ')}${S.ac?` + ${S.ac} acompañante(s)`:''}</b></p><p><span>Lugar</span><b>${LUGARES[lugar()]}</b></p><p><span>Total</span><b>${total()}</b></p></div><div class="pol"><small>${regla()}</small></div>${anticipo()&&!S.fin?'<label class="acepta"><input type="checkbox" data-acepta style="width:auto;margin-right:10px">Acepto consignar el 20% para confirmar mi cita</label>':''}`}
+function resumen(){return`<div class="pol">${orden().map(c=>`<p><span>${c.t}</span><b>${largo(c.f)}, ${hh(c.h)}</b></p>`).join('')}<p><span>Servicio</span><b>${sv().map(x=>x.n).join(' + ')}${S.ac?` + ${S.ac} acompañante(s)`:''}</b></p><p><span>Lugar</span><b>${LUGARES[lugar()]}</b></p>${recargo()?`<p><span>Recargo por horario (incluido)</span><b>${money(recargo())}</b></p>`:''}<p><span>Total</span><b>${total()}</b></p></div><div class="pol"><small>${regla()}</small></div>${anticipo()&&!S.fin?'<label class="acepta"><input type="checkbox" data-acepta style="width:auto;margin-right:10px">Acepto consignar el 20% para confirmar mi cita</label>':''}`}
 /* tarjeta */
 window.claude?.use?.('downloads').then(x=>{descargas=x});
 const carga=src=>new Promise(r=>{const i=new Image;i.onload=()=>r(i);i.src=src});
@@ -600,7 +605,7 @@ const PASOS=[
 ()=>`<h1>Tu agenda</h1><p class="err"></p>
 <section class="donde paso" hidden><h2>¿Dónde?</h2><div class="op"><button data-sitio="casa" aria-pressed="${S.sitio==='casa'}">En el estudio</button><button data-sitio="dom" aria-pressed="${S.sitio==='dom'}">A domicilio</button></div>
 <div class="op zona" hidden><button data-zona="cart" aria-pressed="${S.zona==='cart'}">En Cartago</button><button data-zona="fuera" aria-pressed="${S.zona==='fuera'}">Rural o fuera</button></div><div class="nota"></div></section>
-<section class="cuando paso" hidden><div class="ruta"></div><h2 class="ag"></h2><p class="guia pol"></p><div class="meses"></div><div class="dias"></div><div class="horas"></div></section>`,
+<section class="cuando paso" hidden><div class="ruta"></div><h2 class="ag"></h2><p class="guia pol"></p><div class="meses"></div><div class="dias"></div><label class="pol grado" hidden><input type="checkbox" data-grado style="width:auto;margin-right:10px">Es para un grado (abre horarios desde las 3:00 a. m.)</label><div class="horas"></div></section>`,
 ()=>'<h1>Tus datos</h1>'+[['nombre','Nombre completo','text','name'],['cel','Celular','tel','tel'],...(S.sitio==='dom'?[['dir','Dirección del servicio','text','street-address']]:[])].map(x=>`<label>${x[1]}<input name="${x[0]}" type="${x[2]}" autocomplete="${x[3]}" value="${esc(S[x[0]])}"></label>`).join('')+'<p class="err"></p><div class="pol"><b>Condiciones</b><p class="mini">'+regla()+'</p></div>',
 ];
 function vista(){const p=S.p;
@@ -657,7 +662,8 @@ else if(d.f){if(enPrueba()){S.pf=d.f;S.ph=null}else{S.f=d.f;S.h=null;if(S.pf>=S.
 else if(d.h){const era=enPrueba();if(era)S.ph=+d.h;else S.h=+d.h;marca('h',d.h);$('.ruta').innerHTML=ruta();boton();
 if(!era&&conPrueba()&&S.ph===null){busy=true;setTimeout(()=>{busy=false;pestana('prueba');baja('.cuando')},380)}}});
 stage.addEventListener('input',e=>{const t=e.target;if(t.name==='cel'){const n=t.value.replace(/\D/g,'');if(n.length===12&&n.startsWith('57'))t.value=n.slice(2)}S[t.name]=t.value;boton();$('.body .err').textContent=S.cel.replace(/\D/g,'').length>=10&&!/^3\d{9}$/.test(S.cel.replace(/\D/g,''))?'El celular debe tener 10 dígitos y empezar por 3.':''});
-stage.addEventListener('change',e=>{if('acepta'in e.target.dataset)$('.pie [data-save]').disabled=!e.target.checked});
+stage.addEventListener('change',e=>{if('grado'in e.target.dataset){S.grado=e.target.checked;S.h=null;agenda()}
+if('acepta'in e.target.dataset)$('.pie [data-save]').disabled=!e.target.checked});
 requestAnimationFrame(anima);
 addEventListener('popstate',()=>{if(!busy&&!S.fin&&S.p>0){S.p--;ir()}});
 
