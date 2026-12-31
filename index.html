@@ -470,7 +470,7 @@ try{R=(await rpc('ocupados',{desde:d(-1),hasta:d(400)})).map(x=>({f:x.fecha,h:x.
 if(S.p===2&&$('.dias')){agenda();$('.body .err').textContent=cargado?S.aviso||'':'No pudimos cargar la agenda. Revisa tu internet.'}}
 const citas=()=>[{f:S.f,h:S.h,pr:false,t:'Cita'},...(conPrueba()?[{f:S.pf,h:S.ph,pr:true,t:'Prueba de novia'}]:[])];
 async function confirmar(){if(busy)return;busy=true;await cargar();const fin=S.cod,quien=citas().map(c=>asigna(c.f,c.h,c.pr));S.quien=quien[0]?.id||'auto';let mal=!cargado||!quien.every(Boolean)?409:0;
-if(!mal&&DB.url)try{await rpc('reservar',{citas:citas().map((c,k)=>{const b=bloque(c.h,c.pr);return{f:c.f,i:b.h,m:b.m,q:quien[k].id,n:S.nombre.trim(),c:S.cel.replace(/\D/g,''),s:[c.t,...sv().map(x=>x.n),S.ac?S.ac+' acompañante(s)':'','Con '+quien[k].n,'Hora '+hh(c.h),LUGARES[lugar()],S.sitio==='dom'?S.dir:'',anticipo()?'ABONO 20% PENDIENTE':limite()?'Confirmar antes del '+limite():'CONFIRMADA'].filter(Boolean).join(', '),cod:fin+(c.pr?'-P':'')}})})}catch(e){mal=e}
+if(!mal&&DB.url)try{await rpc('reservar',{citas:citas().map((c,k)=>{const b=bloque(c.h,c.pr);return{f:c.f,i:b.h,m:b.m,q:quien[k].id,n:S.nombre.trim(),c:S.cel.replace(/\D/g,''),s:[c.t,...sv().map(x=>x.n),S.ac?S.ac+' acompañante(s)':'','Con '+quien[k].n,'Hora '+hh(c.h),LUGARES[lugar()],S.sitio==='dom'?S.dir:'',anticipo()?'ABONO 20% PENDIENTE':limite()?'Confirmar antes del '+limite():'CONFIRMADA','Total '+total()].filter(Boolean).join(', '),cod:fin+(c.pr?'-P':'')}})})}catch(e){mal=e}
 busy=false;
 if(!cargado||(mal&&mal!==409)){$('.body .err').textContent='No pudimos guardar tu cita. Inténtalo de nuevo.';return}
 if(mal){S.p=2;S.h=S.ph=null;S.tab='boda';S.mes=null;S.aviso='Ese horario ya se ocupó. Elige otro.';ir();return}
