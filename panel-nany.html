@@ -18,7 +18,7 @@ const ARTE="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCA
 async function api(ruta,op={}){const r=await fetch(URL_DB+ruta,{...op,headers:{apikey:KEY,'Content-Type':'application/json',Prefer:'return=representation',...(token&&{Authorization:'Bearer '+token})}});
 if(r.status===401){login.hidden=false;throw new Error('Vuelve a entrar.')}if(!r.ok)throw new Error((await r.json().catch(()=>({}))).message||(await r.json().catch(()=>({}))).msg||'Error '+r.status);return r.json()}
 login.onsubmit=async e=>{e.preventDefault();aviso.textContent='Entrando…';try{token='';token=(await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:correo.value,password:clave.value})})).access_token;login.hidden=true;recargar.hidden=app.hidden=false;await cargar()}catch(x){aviso.textContent='No se pudo entrar: '+x.message}};
-let filas=[],vista='todas';
+let filas=[],vista='todas',abierta=null;
 const dia=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Bogota'});
 const largo=f=>new Date(f+'T12:00').toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long'});
 const money=v=>'$'+v.toLocaleString('es-CO');
@@ -28,7 +28,8 @@ let h=k<0?r.desde:a[k].slice(5);const lugar=k<0?'':a[k+1]||'';
 let p=(a.find(x=>x.startsWith('Total '))||'').slice(6);
 if(!p){let v=0,dom=lugar&&lugar!=='En el estudio';sv.forEach(n=>{const ac=n.match(/^(\d+) acomp/);v+=ac?ac[1]*150000:dom&&n==='Maquillaje social'?140000:PRECIOS[n]||0});if(lugar.includes('Cartago')&&/Novia/.test(r.detalle))v+=200000;p=v?money(v)+(dom?' + domicilio por revisar':''):''}
 const[n,m,z]=h.split(/[: ]/),min=(n%12+(/p/i.test(z)?12:0))*60+ +m;
-return{t:prueba?'Tu prueba de novia':/Novia/.test(r.detalle)?'El día de tu boda':'Tu cita',nombre:r.clienta||r.cliente||r.nombre||'Sin nombre',cel:r.celular,f:r.fecha,h,min,s:sv.join('\n'),sv:sv.join(' + '),p:prueba?'Incluida en tu paquete':p,l:lugar,q:r.con||(a[i]||'').slice(4),c:/Novia|15 años/.test(r.detalle)?'p':'n',dir:a.slice(k+2).filter(x=>!/^(CONFIRMADA|ABONO|Confirmar antes|Total )/.test(x)).join(', ')}}
+const tot=+((p.match(/\$([\d.]+)/)||[])[1]||'').replace(/\./g,'');
+return{tot,t:prueba?'Tu prueba de novia':/Novia/.test(r.detalle)?'El día de tu boda':'Tu cita',nombre:r.clienta||r.cliente||r.nombre||'Sin nombre',cel:r.celular,f:r.fecha,h,min,s:sv.join('\n'),sv:sv.join(' + '),p:prueba?'Incluida en tu paquete':p,l:lugar,q:r.con||(a[i]||'').slice(4),c:/Novia|15 años/.test(r.detalle)?'p':'n',dir:a.slice(k+2).filter(x=>!/^(CONFIRMADA|ABONO|Confirmar antes|Total )/.test(x)).join(', ')}}
 async function cargar(){aviso.textContent='Cargando…';try{filas=await api(`/rest/v1/agenda?select=*&fecha=gte.${dia()}&order=fecha`);filas.forEach(r=>r.d=datos(r));filas.sort((a,b)=>a.fecha.localeCompare(b.fecha)||a.d.min-b.d.min);aviso.textContent='';pinta()}catch(x){aviso.textContent=x.message}}
 recargar.onclick=cargar;buscar.oninput=()=>pinta();
 function el(tipo,texto,padre,clase=''){const e=document.createElement(tipo);e.textContent=texto;e.className=clase;padre.append(e);return e}
@@ -36,18 +37,32 @@ const FILTROS={todas:['Todas',()=>true],hoy:['Hoy',r=>r.fecha===dia()],pend:['Po
 function pinta(){tabs.textContent=lista.textContent='';for(const k in FILTROS){const b=el('button',`${FILTROS[k][0]} (${filas.filter(FILTROS[k][1]).length})`,tabs);b.setAttribute('aria-pressed',k===vista);b.onclick=()=>{vista=k;pinta()}}
 const q=buscar.value.trim().toLowerCase(),ver=filas.filter(r=>FILTROS[vista][1](r)&&(r.d.nombre+' '+r.d.cel).toLowerCase().includes(q));let f='';
 ver.forEach(r=>{if(r.fecha!==f){f=r.fecha;el('h2',largo(f),lista)}pon(r)});if(!ver.length)el('p','No hay citas aquí.',lista)}
-function pon(r){const d=r.d,caja=el('details','',lista),s=el('summary','',caja);el('b',d.h,s);
+function pon(r){const d=r.d,pago=d.c==='p'&&r.estado!=='confirmada'&&d.tot>0,caja=el('details','',lista),s=el('summary','',caja);el('b',d.h,s);
 const m=el('span','',s);el('b',d.nombre,m);el('small',d.sv,m);
 const der=el('span','',s,'der');el('b',d.p==='Incluida en tu paquete'?'Prueba':d.p,der);el('small',r.estado==='confirmada'?'Confirmada':'Pendiente',der,r.estado==='confirmada'?'ok':'pend');
 const c=el('div','',caja,'det');el('p',`${d.cel} · Con ${d.q}`,c);el('p',[d.l,d.dir].filter(Boolean).join(': '),c);
 const acc=el('div','',c,'acc'),img=el('img','',c);img.hidden=true;img.alt='Tarjeta de la cita';
 const env=el('button','Preparando tarjeta…',acc,'p');env.disabled=true;let file;
-caja.ontoggle=async()=>{if(!caja.open||file)return;const url=await tarjeta(d);img.src=url;file=new File([await(await fetch(url)).blob()],`cita-${r.codigo}.jpg`,{type:'image/jpeg'});img.hidden=env.disabled=false;env.textContent='Enviar tarjeta'};
+caja.ontoggle=async()=>{if(!caja.open||file)return;const url=await(pago?cobro:tarjeta)(d);img.src=url;file=new File([await(await fetch(url)).blob()],`${pago?'abono':'cita'}-${r.codigo}.jpg`,{type:'image/jpeg'});img.hidden=env.disabled=false;env.textContent=pago?'Enviar cobro del 20%':'Enviar tarjeta'};caja.addEventListener('toggle',()=>{if(caja.open)abierta=r.id;else if(abierta===r.id)abierta=null});if(r.id===abierta)caja.open=true;
 env.onclick=async()=>{if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}const a=document.createElement('a');a.href=img.src;a.download=file.name;a.click()};
 const falla=x=>aviso.textContent=x.message,ruta='/rest/v1/citas?id=eq.'+r.id;
 const conf=el('button',d.c==='p'?'Abono recibido':'Confirmar',acc);conf.hidden=r.estado==='confirmada';
 conf.onclick=async()=>{try{if(!(await api(ruta,{method:'PATCH',body:'{"estado":"confirmada"}'})).length)throw new Error('Sin permiso para cambiar.');r.estado='confirmada';pinta()}catch(x){falla(x)}};
 let ok=0;const lib=el('button','Liberar horario',acc);lib.onclick=async()=>{if(!ok){ok=1;lib.textContent='¿Borrar? Toca otra vez';return}try{if(!(await api(ruta,{method:'DELETE'})).length)throw new Error('Sin permiso para borrar.');filas=filas.filter(x=>x!==r);pinta()}catch(x){falla(x)}}}
+// CUENTAS para el abono: agrega más líneas aquí
+const CUENTAS=['Nequi 316 470 6669'];
+async function cobro(d){const foto=new Image;foto.src=ARTE;await foto.decode();await Promise.all([document.fonts.load('700 100px "Cormorant Garamond"'),document.fonts.load('800 40px Manrope')]).catch(()=>{});
+const c=document.createElement('canvas');c.width=1080;c.height=1920;const x=c.getContext('2d');
+x.fillStyle='#3A0517';x.fillRect(0,0,1080,1920);x.drawImage(foto,0,0,foto.width,foto.width*.9,0,0,1080,972);
+const g=x.createLinearGradient(0,660,0,974);g.addColorStop(0,'#3A051700');g.addColorStop(1,'#3A0517');x.fillStyle=g;x.fillRect(0,660,1080,314);
+x.textAlign='center';const t=(s,y,font,color='#EFE1CE')=>{x.font=font;x.fillStyle=color;x.fillText(s,540,y,940)},serif=n=>`700 ${n}px "Cormorant Garamond"`,sans=(n,w=700)=>`${w} ${n}px Manrope`,r='#B9857C';
+t('Separa tu fecha',975,serif(76));t(d.nombre,1045,sans(42,800));
+t(new Date(d.f+'T12:00').toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long'})+', '+d.h,1105,sans(34),r);
+t('Abono del 20%',1200,sans(40,800),r);t(money(Math.round(d.tot*.2)),1345,serif(160));t('Total del servicio: '+money(d.tot),1405,sans(32),r);
+CUENTAS.forEach((n,i)=>t(n,1525+i*80,sans(58,800)));
+const y=1525+CUENTAS.length*80+40;t('Envía la captura de la consignación',y,serif(50));t('y te confirmamos tu cita.',y+60,serif(50));
+t('Cancela mínimo 8 días antes. Si no avisas a tiempo',1800,sans(28,500),r);t('o no asistes, no se devuelve el abono.',1840,sans(28,500),r);
+return c.toDataURL('image/jpeg',.92)}
 async function tarjeta(d){const foto=new Image;foto.src=ARTE;await foto.decode();await Promise.all([document.fonts.load('700 100px "Cormorant Garamond"'),document.fonts.load('800 40px Manrope')]).catch(()=>{});
 const c=document.createElement('canvas');c.width=1080;c.height=1920;const x=c.getContext('2d');
 x.fillStyle='#3A0517';x.fillRect(0,0,1080,1920);x.drawImage(foto,0,0,foto.width,foto.width*.9,0,0,1080,972);
