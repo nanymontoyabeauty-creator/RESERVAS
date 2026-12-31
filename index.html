@@ -478,7 +478,7 @@ return`<div class="pol paso">${li.map(x=>`<p><span>${x[0]}</span><b>${x[1]}</b><
 /* base de datos */
 async function rpc(fn,body){const r=await fetch(DB.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:DB.key,'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw r.status;const t=await r.text();return t?JSON.parse(t):null}
 async function cargar(){if(!DB.url)return;const d=n=>new Date(Date.now()+n*864e5).toLocaleDateString('en-CA');
-try{R=(await rpc('ocupados',{desde:d(-1),hasta:d(400)})).map(x=>({f:x.fecha,h:x.inicio,m:x.fin-x.inicio,q:x.quien}));const b=await fetch(DB.url+'/rest/v1/bloqueos?select=fecha,desde,hasta&fecha=gte.'+d(-1),{headers:{apikey:DB.key},cache:'no-store'});if(!b.ok&&b.status!==404)throw b.status;B=b.ok?await b.json():[];cargado=true}catch(e){cargado=false}
+try{R=(await rpc('ocupados',{desde:d(-1),hasta:d(400)})).map(x=>({f:x.fecha,h:x.inicio,m:x.fin-x.inicio,q:x.quien}));const b=await fetch(DB.url+'/rest/v1/bloqueos_panel?select=fecha,desde,hasta&fecha=gte.'+d(-1),{headers:{apikey:DB.key},cache:'no-store'});if(!b.ok&&b.status!==404)throw b.status;B=b.ok?await b.json():[];cargado=true}catch(e){cargado=false}
 if(S.p===2&&$('.dias')){agenda();$('.body .err').textContent=cargado?S.aviso||'':'No pudimos cargar la agenda. Revisa tu internet.'}}
 const citas=()=>[{f:S.f,h:S.h,pr:false,t:'Cita'},...(conPrueba()?[{f:S.pf,h:S.ph,pr:true,t:'Prueba de novia'}]:[])];
 async function confirmar(){if(busy)return;busy=true;await cargar();const fin=S.cod,quien=citas().map(c=>asigna(c.f,c.h,c.pr));S.quien=quien[0]?.id||'auto';let mal=!cargado||!quien.every(Boolean)?409:0;
