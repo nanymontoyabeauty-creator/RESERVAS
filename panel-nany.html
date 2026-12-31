@@ -36,9 +36,9 @@ const tot=+((p.match(/\$([\d.]+)/)||[])[1]||'').replace(/\./g,'');
 return{tot,t:prueba?'Tu prueba de novia':/Novia/.test(r.detalle)?'El día de tu boda':'Tu cita',nombre:r.clienta||r.cliente||r.nombre||'Sin nombre',cel:r.celular,f:r.fecha,h,min,s:sv.join('\n'),sv:sv.join(' + '),p:prueba?'Incluida en tu paquete':p,l:lugar,q:r.con||(a[i]||'').slice(4),c:/Novia|15 años/.test(r.detalle)?'p':'n',dir:a.slice(k+2).filter(x=>!/^(CONFIRMADA|ABONO|Confirmar antes|Total )/.test(x)).join(', ')}}
 let bloqueos=[];
 const hora=m=>`${(Math.floor(m/60)+11)%12+1}:${String(m%60).padStart(2,'0')} ${m<720?'a. m.':'p. m.'}`;
-async function verBloqueos(){try{bloqueos=await api(`/rest/v1/bloqueos?select=*&fecha=gte.${dia()}&order=fecha,desde`)}catch(x){bMsg.textContent='No se pudieron cargar los bloqueos: '+x.message;return}
+async function verBloqueos(){try{bloqueos=await api(`/rest/v1/bloqueos_panel?select=*&fecha=gte.${dia()}&order=fecha,desde`)}catch(x){bMsg.textContent='No se pudieron cargar los bloqueos: '+x.message;return}
 bLista.textContent='';calendario();if(!bloqueos.length)el('p','No hay días bloqueados.',bLista);
-bloqueos.forEach(b=>{const fila=el('p',`${largo(b.fecha)}: ${b.desde===0&&b.hasta===1440?'todo el día':hora(b.desde)+' a '+(b.hasta===1440?'el final del día':hora(b.hasta))} `,bLista);const q=el('button','Quitar',fila);q.onclick=async()=>{try{if(!(await api('/rest/v1/bloqueos?id=eq.'+b.id,{method:'DELETE'})).length)throw new Error('Sin permiso para quitar.');bMsg.textContent='Bloqueo quitado.';verBloqueos()}catch(x){bMsg.textContent=x.message}}})}
+bloqueos.forEach(b=>{const fila=el('p',`${largo(b.fecha)}: ${b.desde===0&&b.hasta===1440?'todo el día':hora(b.desde)+' a '+(b.hasta===1440?'el final del día':hora(b.hasta))} `,bLista);const q=el('button','Quitar',fila);q.onclick=async()=>{try{if(!(await api('/rest/v1/bloqueos_panel?id=eq.'+b.id,{method:'DELETE'})).length)throw new Error('Sin permiso para quitar.');bMsg.textContent='Bloqueo quitado.';verBloqueos()}catch(x){bMsg.textContent=x.message}}})}
 let mes=new Date(dia().slice(0,7)+'-01T12:00Z');const marcados=new Set;
 for(let m=180;m<=1440;m+=30){const t=m===1440?'12:00 de la noche':hora(m);bIni.add(new Option(t,m));bFin.add(new Option(t,m))}bIni.value=480;bFin.value=840;
 bTodo.onchange=()=>bHoras.hidden=bTodo.checked;
@@ -52,7 +52,7 @@ bOk.textContent=marcados.size>1?`Bloquear ${marcados.size} días`:'Bloquear'}
 calendario();
 bOk.onclick=async()=>{if(!marcados.size)return bMsg.textContent='Toca un día en el calendario.';
 const[desde,hasta]=bTodo.checked?[0,1440]:[+bIni.value,+bFin.value];if(!(desde<hasta))return bMsg.textContent='La hora final debe ser después de la inicial.';
-bOk.disabled=true;try{await api('/rest/v1/bloqueos',{method:'POST',body:JSON.stringify([...marcados].map(fecha=>({fecha,desde,hasta})))});const n=filas.filter(r=>marcados.has(r.fecha)).length;
+bOk.disabled=true;try{await api('/rest/v1/bloqueos_panel',{method:'POST',body:JSON.stringify([...marcados].map(fecha=>({fecha,desde,hasta})))});const n=filas.filter(r=>marcados.has(r.fecha)).length;
 marcados.clear();bMsg.textContent='Bloqueado.'+(n?` Ojo: ya hay ${n} cita(s) en esas fechas; siguen en la agenda.`:'');await verBloqueos()}catch(x){bMsg.textContent='No se pudo bloquear: '+x.message}bOk.disabled=false};
 async function cargar(){verBloqueos();aviso.textContent='Cargando…';try{filas=await api(`/rest/v1/agenda?select=*&fecha=gte.${dia()}&order=fecha`);filas.forEach(r=>r.d=datos(r));filas.sort((a,b)=>a.fecha.localeCompare(b.fecha)||a.d.min-b.d.min);aviso.textContent='';pinta()}catch(x){aviso.textContent=x.message}}
 recargar.onclick=cargar;buscar.oninput=()=>pinta();
