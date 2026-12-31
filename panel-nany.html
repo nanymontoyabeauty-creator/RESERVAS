@@ -9,12 +9,12 @@ button{font:800 .95rem Manrope,system-ui,sans-serif;padding:12px 14px;border-rad
 h2{font-size:.95rem;color:#d09a94;margin:18px 0 8px}h2::first-letter{text-transform:uppercase}
 details{background:#2F0E19;border-radius:16px;margin-bottom:8px}summary{display:grid;grid-template-columns:76px 1fr auto;gap:10px;align-items:center;padding:12px;list-style:none;cursor:pointer}summary::-webkit-details-marker{display:none}
 summary b{display:block}summary small{display:block;opacity:.75}.der{text-align:right}.pend{color:#ffc27a}.ok{color:#a8d8a0}
-.det{padding:0 12px 12px}.det p{margin:2px 0 8px}.acc{display:grid;grid-template-columns:1fr 1fr;gap:8px}.acc .p{grid-column:1/-1}img{display:block;width:60%;margin:10px auto 0;border-radius:16px}</style></head><body><header><h1>Mis citas</h1><button id="recargar" hidden>Actualizar</button></header>
+.det{padding:0 12px 12px}.det p{margin:2px 0 8px}.acc{display:grid;grid-template-columns:1fr 1fr;gap:8px}.acc .p{grid-column:1/-1}img{display:block;width:60%;margin:10px auto 0;border-radius:16px}.cab{display:flex;justify-content:space-between;align-items:center;margin:8px 0}.cab b::first-letter{text-transform:uppercase}.rej{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}.rej button{padding:10px 0;border-radius:12px}.rej button:disabled{opacity:.3}.rej .blq{border:2px solid #ffc27a;color:#ffc27a}.rej .blq[aria-pressed=true]{color:#2a0b0f}
+</style></head><body><header><h1>Mis citas</h1><button id="recargar" hidden>Actualizar</button></header>
 <form id="login"><label>Correo<input id="correo" type="email" autocomplete="username" required></label><label>Contraseña<input id="clave" type="password" autocomplete="current-password" required></label><button>Entrar</button></form>
 <p id="aviso" role="status"></p><div id="app" hidden><details id="bloq"><summary style="display:block"><b>Bloquear disponibilidad</b></summary><div class="det">
-<label>Desde el día<input id="bDe" type="date"></label><label>Hasta el día (opcional)<input id="bA" type="date"></label>
-<label>Qué bloquear<select id="bTipo"><option value="0-1440">Todo el día</option><option value="0-840">La mañana (libre desde las 2 p. m.)</option><option value="720-1440">La tarde (desde las 12 m.)</option><option value="">Elegir horas</option></select></label>
-<div id="bHoras" hidden><label>De<input id="bIni" type="time"></label><label>Hasta<input id="bFin" type="time"></label></div>
+<div id="cal"></div><label><input id="bTodo" type="checkbox" checked style="width:auto;margin-right:8px">Todo el día</label>
+<div id="bHoras" class="acc" hidden><label>Desde las<select id="bIni"></select></label><label>Hasta las<select id="bFin"></select></label></div>
 <p id="bMsg" role="status"></p><div class="acc"><button id="bOk" class="p">Bloquear</button></div><div id="bLista"></div></div></details><input id="buscar" type="search" placeholder="Buscar por nombre o celular" aria-label="Buscar"><div id="tabs"></div><div id="lista"></div></div>
 <script>
 const URL_DB='https://ahnjagzqyrnqqnlloscm.supabase.co',KEY='sb_publishable_lbe7AIU2dULB-VgYrmIM_A__Efiacva';
@@ -37,15 +37,23 @@ return{tot,t:prueba?'Tu prueba de novia':/Novia/.test(r.detalle)?'El día de tu 
 let bloqueos=[];
 const hora=m=>`${(Math.floor(m/60)+11)%12+1}:${String(m%60).padStart(2,'0')} ${m<720?'a. m.':'p. m.'}`;
 async function verBloqueos(){try{bloqueos=await api(`/rest/v1/bloqueos?select=*&fecha=gte.${dia()}&order=fecha,desde`)}catch(x){bMsg.textContent='No se pudieron cargar los bloqueos: '+x.message;return}
-bLista.textContent='';if(!bloqueos.length)el('p','No hay días bloqueados.',bLista);
+bLista.textContent='';calendario();if(!bloqueos.length)el('p','No hay días bloqueados.',bLista);
 bloqueos.forEach(b=>{const fila=el('p',`${largo(b.fecha)}: ${b.desde===0&&b.hasta===1440?'todo el día':hora(b.desde)+' a '+(b.hasta===1440?'el final del día':hora(b.hasta))} `,bLista);const q=el('button','Quitar',fila);q.onclick=async()=>{try{if(!(await api('/rest/v1/bloqueos?id=eq.'+b.id,{method:'DELETE'})).length)throw new Error('Sin permiso para quitar.');bMsg.textContent='Bloqueo quitado.';verBloqueos()}catch(x){bMsg.textContent=x.message}}})}
-bTipo.onchange=()=>bHoras.hidden=!!bTipo.value;
-bOk.onclick=async()=>{const de=bDe.value,a=bA.value||de,min=t=>t?+t.slice(0,2)*60+ +t.slice(3):NaN;
-const[desde,hasta]=bTipo.value?bTipo.value.split('-').map(Number):[min(bIni.value),min(bFin.value)];
-if(!de||de<dia()||a<de)return bMsg.textContent='Revisa las fechas.';if(!(desde<hasta))return bMsg.textContent='Revisa las horas.';
-const filasNuevas=[];for(let d=new Date(de+'T12:00Z');d.toISOString().slice(0,10)<=a&&filasNuevas.length<366;d.setUTCDate(d.getUTCDate()+1))filasNuevas.push({fecha:d.toISOString().slice(0,10),desde,hasta});
-bOk.disabled=true;try{await api('/rest/v1/bloqueos',{method:'POST',body:JSON.stringify(filasNuevas)});const n=filas.filter(r=>r.fecha>=de&&r.fecha<=a).length;
-bMsg.textContent='Bloqueado.'+(n?` Ojo: ya hay ${n} cita(s) en esas fechas; siguen en la agenda.`:'');await verBloqueos()}catch(x){bMsg.textContent='No se pudo bloquear: '+x.message}bOk.disabled=false};
+let mes=new Date(dia().slice(0,7)+'-01T12:00Z');const marcados=new Set;
+for(let m=180;m<=1440;m+=30){const t=m===1440?'12:00 de la noche':hora(m);bIni.add(new Option(t,m));bFin.add(new Option(t,m))}bIni.value=480;bFin.value=840;
+bTodo.onchange=()=>bHoras.hidden=bTodo.checked;
+function calendario(){cal.textContent='';const cab=el('div','',cal,'cab'),ant=el('button','‹',cab);el('b',mes.toLocaleDateString('es-CO',{month:'long',year:'numeric',timeZone:'UTC'}),cab);const sig=el('button','›',cab);
+ant.setAttribute('aria-label','Mes anterior');sig.setAttribute('aria-label','Mes siguiente');ant.disabled=mes.toISOString().slice(0,7)<=dia().slice(0,7);
+ant.onclick=()=>{mes.setUTCMonth(mes.getUTCMonth()-1);calendario()};sig.onclick=()=>{mes.setUTCMonth(mes.getUTCMonth()+1);calendario()};
+const g=el('div','',cal,'rej');['L','M','M','J','V','S','D'].forEach(x=>el('small',x,g));for(let i=(mes.getUTCDay()+6)%7;i>0;i--)el('span','',g);
+for(const d=new Date(mes);d.getUTCMonth()===mes.getUTCMonth();d.setUTCDate(d.getUTCDate()+1)){const f=d.toISOString().slice(0,10),b=el('button',d.getUTCDate(),g,bloqueos.some(x=>x.fecha===f)?'blq':'');b.disabled=f<dia();b.setAttribute('aria-pressed',marcados.has(f));b.setAttribute('aria-label',largo(f));
+b.onclick=()=>{marcados.has(f)?marcados.delete(f):marcados.add(f);bMsg.textContent='';calendario()}}
+bOk.textContent=marcados.size>1?`Bloquear ${marcados.size} días`:'Bloquear'}
+calendario();
+bOk.onclick=async()=>{if(!marcados.size)return bMsg.textContent='Toca un día en el calendario.';
+const[desde,hasta]=bTodo.checked?[0,1440]:[+bIni.value,+bFin.value];if(!(desde<hasta))return bMsg.textContent='La hora final debe ser después de la inicial.';
+bOk.disabled=true;try{await api('/rest/v1/bloqueos',{method:'POST',body:JSON.stringify([...marcados].map(fecha=>({fecha,desde,hasta})))});const n=filas.filter(r=>marcados.has(r.fecha)).length;
+marcados.clear();bMsg.textContent='Bloqueado.'+(n?` Ojo: ya hay ${n} cita(s) en esas fechas; siguen en la agenda.`:'');await verBloqueos()}catch(x){bMsg.textContent='No se pudo bloquear: '+x.message}bOk.disabled=false};
 async function cargar(){verBloqueos();aviso.textContent='Cargando…';try{filas=await api(`/rest/v1/agenda?select=*&fecha=gte.${dia()}&order=fecha`);filas.forEach(r=>r.d=datos(r));filas.sort((a,b)=>a.fecha.localeCompare(b.fecha)||a.d.min-b.d.min);aviso.textContent='';pinta()}catch(x){aviso.textContent=x.message}}
 recargar.onclick=cargar;buscar.oninput=()=>pinta();
 function el(tipo,texto,padre,clase=''){const e=document.createElement(tipo);e.textContent=texto;e.className=clase;padre.append(e);return e}
