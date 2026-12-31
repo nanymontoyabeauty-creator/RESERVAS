@@ -22,7 +22,7 @@ let filas=[],vista='todas',abierta=null;
 const dia=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Bogota'});
 const largo=f=>new Date(f+'T12:00').toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long'});
 const money=v=>'$'+v.toLocaleString('es-CO');
-const PRECIOS={'Novia con prueba':550000,'Novia sin prueba':270000,'15 años':270000,'Maquillaje social':100000,'Peinado lacio':50000,'Ondas o recogido':70000,'Tratamiento capilar':70000};
+const PRECIOS={'Novia con prueba':550000,'Novia sin prueba':270000,'15 años':270000,'Maquillaje social':100000,'Peinado lacio':50000,'Ondas o recogido':70000,'Tratamiento capilar':70000,'Hidratación':70000};
 function datos(r){const a=(r.detalle||'').split(', '),i=a.findIndex(x=>x.startsWith('Con ')),k=a.findIndex(x=>x.startsWith('Hora ')),sv=a.slice(1,i<0?2:i),prueba=a[0]==='Prueba de novia';
 let h=k<0?r.desde:a[k].slice(5);const lugar=k<0?'':a[k+1]||'';
 let p=(a.find(x=>x.startsWith('Total '))||'').slice(6);
@@ -61,7 +61,7 @@ t(new Date(d.f+'T12:00').toLocaleDateString('es-CO',{weekday:'long',day:'numeric
 t('Abono del 20%',1200,sans(40,800),r);t(money(Math.round(d.tot*.2)),1345,serif(160));t('Total del servicio: '+money(d.tot),1405,sans(32),r);
 CUENTAS.forEach((n,i)=>t(n,1525+i*80,sans(58,800)));
 const y=1525+CUENTAS.length*80+40;t('Envía la captura de la consignación',y,serif(50));t('y te confirmamos tu cita.',y+60,serif(50));
-t('Cancela mínimo 8 días antes. Si no avisas a tiempo',1800,sans(28,500),r);t('o no asistes, no se devuelve el abono.',1840,sans(28,500),r);
+t('Si no puedes asistir, avisa mínimo 8 días antes.',1800,sans(28,500),r);t('Sin ese aviso, o si no asistes, no se devuelve el abono.',1840,sans(28,500),r);
 return c.toDataURL('image/jpeg',.92)}
 async function tarjeta(d){const foto=new Image;foto.src=ARTE;await foto.decode();await Promise.all([document.fonts.load('700 100px "Cormorant Garamond"'),document.fonts.load('800 40px Manrope')]).catch(()=>{});
 const c=document.createElement('canvas');c.width=1080;c.height=1920;const x=c.getContext('2d');
@@ -73,7 +73,7 @@ const hora=d.h;
 t(d.t,975,'700 66px "Cormorant Garamond"');t(fecha.toUpperCase(),1055,'800 40px Manrope','#B9857C');t(hora,1235,'700 180px "Cormorant Garamond"');
 const sv=d.s.split('\n').filter(a=>a.trim()).slice(0,4);sv.forEach((n,i)=>t(n.trim().toUpperCase(),1355+i*60,'700 52px "Cormorant Garamond"'));
 const y=1355+sv.length*60;t(d.p,y,'700 36px Manrope','#B9857C');t(d.l,y+60,'700 34px Manrope','#B9857C');t(d.nombre,y+150,'800 48px Manrope');t(d.cel,y+200,'500 32px Manrope');
-(d.c==='p'?['Cancela mínimo 8 días antes de tu cita. Si no avisas a tiempo','o no asistes, no se devuelve el abono del 20%.']:['Si no puedes asistir, cancela mínimo 2 días antes.']).forEach((s,i)=>t(s,1775+i*40,'500 28px Manrope','#B9857C'));
+(d.c==='p'?['Si no puedes asistir, avisa mínimo 8 días antes. Sin aviso a tiempo','o si no asistes, no se devuelve el abono del 20%.']:['Si no puedes asistir, avisa mínimo 2 días antes.']).forEach((s,i)=>t(s,1775+i*40,'500 28px Manrope','#B9857C'));
 t('Cita confirmada',1862,'700 28px Manrope','#B9857C');
 return c.toDataURL('image/jpeg',.92)}
 </script></body></html>
