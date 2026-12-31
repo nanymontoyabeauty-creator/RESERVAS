@@ -33,7 +33,7 @@ const fecha=new Date(d.f+'T12:00').toLocaleDateString('es-CO',{weekday:'long',da
 const hora=d.h;
 t(d.t,975,'700 66px "Cormorant Garamond"');t(fecha.toUpperCase(),1055,'800 40px Manrope','#B9857C');t(hora,1235,'700 180px "Cormorant Garamond"');
 const sv=d.s.split('\n').filter(a=>a.trim()).slice(0,4);sv.forEach((n,i)=>t(n.trim().toUpperCase(),1355+i*60,'700 52px "Cormorant Garamond"'));
-const y=1355+sv.length*60;t(d.p,y,'700 36px Manrope','#B9857C');t(`Con ${d.q} · ${d.l}`,y+60,'700 34px Manrope','#B9857C');t(d.nombre,y+150,'800 48px Manrope');t(d.cel,y+200,'500 32px Manrope');
+const y=1355+sv.length*60;t(d.p,y,'700 36px Manrope','#B9857C');t(d.l,y+60,'700 34px Manrope','#B9857C');t(d.nombre,y+150,'800 48px Manrope');t(d.cel,y+200,'500 32px Manrope');
 (d.c==='p'?['Cancela mínimo 8 días antes de tu cita. Si no avisas a tiempo','o no asistes, no se devuelve el abono del 20%.']:['Si no puedes asistir, cancela mínimo 2 días antes.']).forEach((s,i)=>t(s,1775+i*40,'500 28px Manrope','#B9857C'));
 t('Cita confirmada',1862,'700 28px Manrope','#B9857C');
 return c.toDataURL('image/jpeg',.92)}
